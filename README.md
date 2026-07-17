@@ -2,7 +2,15 @@
 
 End-to-end weather data lakehouse built on the **medallion architecture** (Bronze → Silver → Gold).
 
-![CI](https://github.com/your-org/modern-data-lakehouse/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/Chaitu0529/modern-data-lakehouse/actions/workflows/ci.yml/badge.svg)
+![Python](https://img.shields.io/badge/Python-3.11-blue)
+![PySpark](https://img.shields.io/badge/PySpark-3.5.1-orange)
+![Snowflake](https://img.shields.io/badge/Snowflake-Data%20Warehouse-29B5E8)
+![Azure](https://img.shields.io/badge/Azure-Blob%20Storage-0078D4)
+![Airflow](https://img.shields.io/badge/Airflow-2.9.2-017CEE)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED)
+![License](https://img.shields.io/badge/License-MIT-green)
 
 ---
 
@@ -280,6 +288,62 @@ GitHub Actions runs on every push and PR to `main`:
 2. **Test** — pytest unit tests (offline, no credentials needed)  
 3. **Build** — Docker image build for FastAPI, Airflow, Spark  
 4. **API test** — FastAPI endpoint tests post-build  
+
+---
+
+## 📊 Power BI Dashboard
+
+The Power BI dashboard visualizes the processed weather analytics data generated from the Modern Data Lakehouse pipeline.
+
+Data flows end-to-end through:
+
+```
+Open-Meteo API → Azure Blob Storage → Apache Spark ETL → Snowflake → Power BI Dashboard
+```
+
+The dashboard connects directly to the **WEATHER_GOLD** table in Snowflake (or via CSV export from `dashboard/weather_powerbi_export.csv`) and provides real-time interactive weather analytics across 5 global cities: **London, Paris, New York, Tokyo, Mumbai**.
+
+---
+
+### Dashboard Features
+
+| Feature | Description |
+|---|---|
+| 🌡️ **Average Temperature** | Current average temperature (°C) across all cities |
+| 💧 **Average Humidity** | Average relative humidity (%) across all cities |
+| 💨 **Average Wind Speed** | Average wind speed (km/h) with city-level breakdown |
+| 🔵 **Average Pressure** | Mean sea-level atmospheric pressure (hPa) |
+| 📈 **Temperature Trend** | Line chart — temperature over time by record date |
+| 🏙️ **Wind Speed by City** | Horizontal bar chart comparing wind speed per city |
+| 🥧 **Humidity Distribution** | Pie chart showing humidity share per city |
+| 🗺️ **Interactive Weather Map** | Bing Maps visual showing temperature by city location |
+
+---
+
+### How to Connect Power BI
+
+**Option A — Direct Snowflake Connection:**
+1. Power BI Desktop → Home → **Get Data** → **Snowflake**
+2. Server: `<your-account>.snowflakecomputing.com`
+3. Warehouse: `COMPUTE_WH`
+4. Database: `WEATHER_LAKEHOUSE` → Schema: `WEATHER`
+5. Select table: `WEATHER_GOLD` or view: `V_DAILY_SUMMARY`
+
+**Option B — CSV Import:**
+```bash
+python dashboard/export_powerbi_data.py
+# Then: Power BI Desktop → Get Data → Text/CSV → dashboard/weather_powerbi_export.csv
+```
+
+---
+
+### Dashboard Preview
+
+#### Dashboard Overview
+![Dashboard Overview](dashboard/dashboard_overview.png)
+
+#### Dashboard Visualizations
+![Dashboard Visualizations](dashboard/dashboard_visualizations.png)
 
 ---
 
