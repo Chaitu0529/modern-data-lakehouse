@@ -1,0 +1,9 @@
+datasources: {}
+
+stores:
+  expectations_store:
+    class_name: ExpectationsStore
+    store_backend:
+      class_name: InMemoryStoreBackend
+
+validation_operators: {}

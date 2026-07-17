@@ -1,0 +1,5 @@
+version: 2
+
+models:
+  - name: weather_daily_summary
+    description: Daily weather analytics summary placeholder.

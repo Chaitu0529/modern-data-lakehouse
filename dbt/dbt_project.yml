@@ -1,0 +1,7 @@
+name: 'modern_data_lakehouse'
+version: '1.0.0'
+config-version: 2
+profile: 'modern_data_lakehouse'
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]

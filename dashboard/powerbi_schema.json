@@ -1,0 +1,51 @@
+{
+  "modelName": "WeatherLakehouseGold",
+  "tables": [
+    {
+      "name": "WeatherDailySummary",
+      "description": "Daily weather summary per city from the Gold layer",
+      "columns": [
+        {
+          "name": "city",
+          "type": "string",
+          "description": "City name"
+        },
+        {
+          "name": "city_normalized",
+          "type": "string",
+          "description": "Normalized city name"
+        },
+        {
+          "name": "record_date",
+          "type": "date",
+          "description": "Observation date"
+        },
+        {
+          "name": "avg_temperature_celsius",
+          "type": "decimal",
+          "description": "Average daily temperature"
+        },
+        {
+          "name": "avg_humidity_pct",
+          "type": "decimal",
+          "description": "Average daily humidity"
+        },
+        {
+          "name": "max_temperature_celsius",
+          "type": "decimal",
+          "description": "Maximum daily temperature"
+        },
+        {
+          "name": "min_temperature_celsius",
+          "type": "decimal",
+          "description": "Minimum daily temperature"
+        },
+        {
+          "name": "observation_count",
+          "type": "integer",
+          "description": "Number of observations included"
+        }
+      ]
+    }
+  ]
+}

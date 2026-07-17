@@ -1,0 +1,16 @@
+﻿city,city_normalized,record_date,avg_temperature_celsius,avg_relative_humidity_pct,avg_wind_speed_kmh,max_wind_speed_kmh,total_precipitation_mm,avg_pressure_msl_hpa,avg_cloud_cover_pct,max_temperature_celsius,min_temperature_celsius,stddev_temperature,avg_apparent_temp_celsius,dominant_weather_code,dominant_wind_category,observation_count,country,country_code
+London,london,2026-07-06,22.4,54.0,10.8,10.8,0.0,1019.3,0.0,22.4,22.4,,21.9,0,Light Air,1,United Kingdom,GB
+Mumbai,mumbai,2026-07-06,27.1,89.0,34.4,34.4,0.5,999.5,100.0,27.1,27.1,,28.8,61,Fresh Breeze,1,India,IN
+New York,new_york,2026-07-06,20.9,96.0,5.4,5.4,0.1,1016.3,100.0,20.9,20.9,,24.0,51,Light Air,1,United States,US
+Paris,paris,2026-07-06,23.7,54.0,3.5,3.5,0.0,1022.3,100.0,23.7,23.7,,24.7,3,Light Air,1,France,FR
+Tokyo,tokyo,2026-07-06,20.9,90.0,2.8,2.8,0.2,1013.6,89.0,20.9,20.9,,23.9,53,Light Air,1,Japan,JP
+London,london,2026-07-09,26.0,47.0,8.3,8.3,0.0,1018.2,22.0,26.0,26.0,,26.4,1,Light Air,1,United Kingdom,GB
+Mumbai,mumbai,2026-07-09,29.1,79.0,20.8,20.8,0.0,1006.3,100.0,29.1,29.1,,32.8,3,Breeze,1,India,IN
+New York,new_york,2026-07-09,20.3,88.0,10.2,10.2,0.0,1013.8,1.0,20.3,20.3,,21.8,0,Light Air,1,United States,US
+Paris,paris,2026-07-09,26.2,55.0,9.0,9.0,0.0,1017.8,0.0,26.2,26.2,,27.6,0,Light Air,1,France,FR
+Tokyo,tokyo,2026-07-09,27.6,68.0,6.1,6.1,0.0,1014.7,10.0,27.6,27.6,,31.2,0,Light Air,1,Japan,JP
+London,london,2026-07-16,27.7,33.0,14.4,14.4,0.0,1017.8,31.0,27.7,27.7,,25.6,1,Breeze,1,United Kingdom,GB
+Mumbai,mumbai,2026-07-16,27.8,81.0,10.5,10.5,0.0,1008.4,93.0,27.8,27.8,,32.4,3,Light Air,1,India,IN
+New York,new_york,2026-07-16,29.4,37.0,14.3,14.3,0.0,1011.3,0.0,29.4,29.4,,29.4,0,Breeze,1,United States,US
+Paris,paris,2026-07-16,33.0,24.0,9.3,9.3,0.0,1012.9,96.0,33.0,33.0,,31.5,2,Light Air,1,France,FR
+Tokyo,tokyo,2026-07-17,26.6,91.0,2.9,2.9,0.0,1002.7,47.0,26.6,26.6,,32.9,1,Light Air,1,Japan,JP

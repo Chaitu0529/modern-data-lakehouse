@@ -1,0 +1,202 @@
+# ============================================================
+# Modern Data Lakehouse — CI Pipeline (Phase 9)
+#
+# Triggers: push / PR to main
+#
+# Jobs:
+#   lint        — flake8 code quality check
+#   test        — pytest unit tests (no Spark, no Azure, no Snowflake)
+#   build       — Docker image build verification
+#   integration — Optional: runs only when SNOWFLAKE_ACCOUNT secret is set
+# ============================================================
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  PYTHON_VERSION: "3.11"
+  # Minimal .env for tests — no real credentials needed
+  ENVIRONMENT: test
+  API_BASE_URL: https://api.open-meteo.com/v1
+  CITIES: London,Paris,Tokyo
+  AZURE_STORAGE_CONNECTION_STRING: ""
+  CONTAINER_RAW: raw
+  CONTAINER_PROCESSED: processed
+  CONTAINER_GOLD: gold
+  SNOWFLAKE_ACCOUNT: ""
+  SNOWFLAKE_USER: ""
+  SNOWFLAKE_PASSWORD: ""
+  SNOWFLAKE_DATABASE: WEATHER_LAKEHOUSE
+  SNOWFLAKE_SCHEMA: WEATHER
+  SNOWFLAKE_WAREHOUSE: COMPUTE_WH
+  SNOWFLAKE_ROLE: SYSADMIN
+  FASTAPI_HOST: 0.0.0.0
+  FASTAPI_PORT: "8000"
+
+jobs:
+
+  # ── Job 1: Lint ─────────────────────────────────────────────────────────────
+  lint:
+    name: Lint (flake8)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install linting tools
+        run: pip install flake8==7.1.1 flake8-bugbear==24.2.6
+
+      - name: Run flake8
+        run: |
+          flake8 \
+            --max-line-length=120 \
+            --extend-ignore=E203,W503 \
+            --exclude=.venv,__pycache__,.pytest_cache,data,logs,docs \
+            scripts/ spark/ snowflake/ api/ config/ airflow/ tests/
+
+  # ── Job 2: Unit Tests ───────────────────────────────────────────────────────
+  test:
+    name: Unit Tests (pytest)
+    runs-on: ubuntu-latest
+    needs: lint
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Set up Java (required by PySpark)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Create required directories
+        run: |
+          mkdir -p data/raw/weather data/processed/bronze data/processed/silver data/processed/gold
+          mkdir -p logs airflow/logs
+
+      - name: Run unit tests (exclude live integration tests)
+        run: |
+          pytest \
+            tests/test_extract_weather.py \
+            tests/test_blob.py \
+            tests/test_spark.py \
+            tests/test_snowflake.py \
+            tests/test_fastapi.py \
+            -v --tb=short -q \
+            --timeout=120
+        env:
+          PYSPARK_PYTHON: python3.11
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            .pytest_cache/
+            logs/
+
+  # ── Job 3: Docker Build ─────────────────────────────────────────────────────
+  build:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build FastAPI image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/fastapi/Dockerfile
+          push: false
+          tags: modern-data-lakehouse-fastapi:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build Airflow image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/airflow/Dockerfile
+          push: false
+          tags: modern-data-lakehouse-airflow:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build Spark image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/spark/Dockerfile
+          push: false
+          tags: modern-data-lakehouse-spark:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Verify FastAPI container starts
+        run: |
+          docker run --rm -d \
+            --name ci-fastapi-test \
+            -p 8000:8000 \
+            -e ENVIRONMENT=test \
+            -e PYTHONPATH=/app \
+            modern-data-lakehouse-fastapi:ci \
+            uvicorn api.main:app --host 0.0.0.0 --port 8000
+          sleep 5
+          curl --fail http://localhost:8000/health || (docker logs ci-fastapi-test; exit 1)
+          docker stop ci-fastapi-test
+
+  # ── Job 4: API tests (post-build) ───────────────────────────────────────────
+  api-test:
+    name: API Tests
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Create directories
+        run: mkdir -p data/processed/gold logs
+
+      - name: Run API and FastAPI tests
+        run: |
+          pytest tests/test_fastapi.py -v --tb=short

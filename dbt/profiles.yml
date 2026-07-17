@@ -1,0 +1,12 @@
+modern_data_lakehouse:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: postgres
+      user: weather
+      password: weather
+      port: 5432
+      dbname: weather
+      schema: analytics
+      threads: 1

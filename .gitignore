@@ -1,0 +1,84 @@
+# ============================================================
+# Modern Data Lakehouse — .gitignore
+# ============================================================
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+*.whl
+
+# ── Virtual environments ──────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+.env.local
+
+# ── Secrets — NEVER commit these ─────────────────────────────────────────────
+.env
+*.pem
+*.key
+*.crt
+secrets/
+
+# Snowflake stage file may contain SAS tokens — use create_stage.sql.example instead
+# snowflake_sql/create_stage.sql
+
+# ── Testing / Coverage ────────────────────────────────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+*.cover
+
+# ── Data directories (can be large; use Azure Blob as source of truth) ────────
+data/raw/
+data/processed/
+data/gold/
+data/blob_fallback/
+
+# ── Logs ─────────────────────────────────────────────────────────────────────
+logs/*.log
+logs/*.txt
+
+# ── Spark ─────────────────────────────────────────────────────────────────────
+spark/derby.log
+metastore_db/
+derby.log
+
+# ── Airflow ───────────────────────────────────────────────────────────────────
+airflow/logs/
+airflow/*.cfg
+airflow/*.db
+
+# ── IDE / Editor ─────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ── Docker ────────────────────────────────────────────────────────────────────
+*.override.yml
+
+# ── dbt ───────────────────────────────────────────────────────────────────────
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+
+# ── Jupyter ───────────────────────────────────────────────────────────────────
+*.ipynb_checkpoints/
+.jupyter/
+
+# ── OS ────────────────────────────────────────────────────────────────────────
+.DS_Store
+*.tmp
+*.bak

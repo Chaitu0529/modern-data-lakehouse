@@ -1,0 +1,225 @@
+# ============================================================
+# Modern Data Lakehouse — docker-compose.yml
+# Phase 8: Run the entire project with `docker compose up`
+#
+# Services:
+#   postgres         — Airflow metadata database
+#   minio            — local S3-compatible blob storage (dev only)
+#   airflow-init     — one-shot: DB init + admin user creation
+#   airflow-webserver — Airflow UI on :8080
+#   airflow-scheduler — DAG scheduler
+#   spark            — Spark master (workers can be scaled)
+#   fastapi          — REST API on :8000
+#
+# Usage:
+#   docker compose up          # start all services
+#   docker compose up -d       # detached
+#   docker compose down -v     # stop and remove volumes
+#   docker compose logs -f fastapi  # tail a single service
+#
+# Required .env keys:
+#   POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD
+#   MINIO_ACCESS_KEY, MINIO_SECRET_KEY
+#   AZURE_STORAGE_CONNECTION_STRING  (or use MinIO for local dev)
+#   SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER, SNOWFLAKE_PASSWORD
+# ============================================================
+
+version: "3.9"
+
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: docker/airflow/Dockerfile
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+    AIRFLOW__CORE__FERNET_KEY: ""
+    AIRFLOW__CORE__DAGS_FOLDER: "/opt/airflow/project/airflow/dags"
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: >-
+      postgresql+psycopg2://${POSTGRES_USER:-weather}:${POSTGRES_PASSWORD:-weather}@postgres:5432/${POSTGRES_DB:-weather}
+    AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "True"
+    # Propagate project env vars into Airflow tasks
+    ENVIRONMENT: ${ENVIRONMENT:-development}
+    API_BASE_URL: ${API_BASE_URL:-https://api.open-meteo.com/v1}
+    CITIES: ${CITIES:-London,Paris,New York,Tokyo,Mumbai}
+    AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING:-}
+    CONTAINER_RAW: ${CONTAINER_RAW:-raw}
+    CONTAINER_PROCESSED: ${CONTAINER_PROCESSED:-processed}
+    CONTAINER_GOLD: ${CONTAINER_GOLD:-gold}
+    SNOWFLAKE_ACCOUNT: ${SNOWFLAKE_ACCOUNT:-}
+    SNOWFLAKE_USER: ${SNOWFLAKE_USER:-}
+    SNOWFLAKE_PASSWORD: ${SNOWFLAKE_PASSWORD:-}
+    SNOWFLAKE_DATABASE: ${SNOWFLAKE_DATABASE:-WEATHER_LAKEHOUSE}
+    SNOWFLAKE_SCHEMA: ${SNOWFLAKE_SCHEMA:-WEATHER}
+    SNOWFLAKE_WAREHOUSE: ${SNOWFLAKE_WAREHOUSE:-COMPUTE_WH}
+    SNOWFLAKE_ROLE: ${SNOWFLAKE_ROLE:-SYSADMIN}
+    PYTHONPATH: "/opt/airflow/project"
+  volumes:
+    - .:/opt/airflow/project          # entire project mounted read-write
+    - airflow_logs:/opt/airflow/logs  # Airflow task logs
+  networks:
+    - lakehouse
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+# ── Services ─────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── PostgreSQL — Airflow metadata store ────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: lakehouse-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-weather}
+      POSTGRES_USER: ${POSTGRES_USER:-weather}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-weather}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-weather} -d ${POSTGRES_DB:-weather}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - lakehouse
+    restart: unless-stopped
+
+  # ── MinIO — local Azure Blob emulator for development ─────────────────────
+  minio:
+    image: minio/minio:RELEASE.2024-10-02T17-50-41Z
+    container_name: lakehouse-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # Web console
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - lakehouse
+    restart: unless-stopped
+
+  # ── Airflow init — runs once to bootstrap DB and admin user ───────────────
+  airflow-init:
+    <<: *airflow-common
+    container_name: lakehouse-airflow-init
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db init
+        airflow users create \
+          --username ${AIRFLOW_ADMIN_USER:-admin} \
+          --firstname Airflow \
+          --lastname Admin \
+          --role Admin \
+          --email admin@lakehouse.local \
+          --password ${AIRFLOW_ADMIN_PASSWORD:-admin}
+        echo "Airflow init complete."
+    restart: "no"
+
+  # ── Airflow webserver — UI on port 8080 ───────────────────────────────────
+  airflow-webserver:
+    <<: *airflow-common
+    container_name: lakehouse-airflow-webserver
+    command: webserver
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # ── Airflow scheduler ─────────────────────────────────────────────────────
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: lakehouse-airflow-scheduler
+    command: scheduler
+    healthcheck:
+      test: ["CMD", "airflow", "jobs", "check", "--job-type", "SchedulerJob"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # ── Spark master ──────────────────────────────────────────────────────────
+  spark:
+    build:
+      context: .
+      dockerfile: docker/spark/Dockerfile
+    container_name: lakehouse-spark
+    environment:
+      SPARK_MODE: master
+      SPARK_RPC_AUTHENTICATION_ENABLED: "no"
+      SPARK_RPC_ENCRYPTION_ENABLED: "no"
+      SPARK_LOCAL_STORAGE_ENCRYPTION_ENABLED: "no"
+      SPARK_SSL_ENABLED: "no"
+    ports:
+      - "7077:7077"   # Spark master
+      - "8081:8080"   # Spark UI
+    volumes:
+      - .:/opt/spark/work-dir
+    networks:
+      - lakehouse
+    restart: unless-stopped
+
+  # ── FastAPI — REST API on port 8000 ───────────────────────────────────────
+  fastapi:
+    build:
+      context: .
+      dockerfile: docker/fastapi/Dockerfile
+    container_name: lakehouse-fastapi
+    environment:
+      MODULE_NAME: api.main
+      VARIABLE_NAME: app
+      PORT: ${FASTAPI_PORT:-8000}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      PYTHONPATH: "/app"
+    ports:
+      - "${FASTAPI_PORT:-8000}:8000"
+    volumes:
+      - .:/app
+    working_dir: /app
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - lakehouse
+    restart: unless-stopped
+
+# ── Volumes ───────────────────────────────────────────────────────────────────
+volumes:
+  postgres_data:
+  minio_data:
+  airflow_logs:
+
+# ── Networks ──────────────────────────────────────────────────────────────────
+networks:
+  lakehouse:
+    driver: bridge
